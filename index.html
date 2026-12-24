@@ -736,7 +736,7 @@
         const u = String(username || '').trim().toLowerCase();
         const p = String(password || '').trim();
         if (!u || !p) return { ok: false, error: 'Username dan Password wajib diisi.' };
-        if (APP_CONFIG.MODE === 'LOCAL_DEMO') {
+        if (APP_CONFIG.MODE === 'GAS') {
           if (u === 'guru' && p === 'guru123') {
             return { ok: true, user: state.db.users.find(x => x.user_id === 'usr-guru') };
           }
