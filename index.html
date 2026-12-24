@@ -603,7 +603,7 @@
 
       load() {
         try {
-          if (APP_CONFIG.MODE === 'LOCAL_DEMO') {
+          if (APP_CONFIG.MODE === 'GAS') {
             const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY);
             if (!raw) {
               const seed = JSON.parse(JSON.stringify(DEFAULT_DB));
