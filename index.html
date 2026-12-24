@@ -647,7 +647,7 @@
 
       save(db) {
         try {
-          if (APP_CONFIG.MODE === 'LOCAL_DEMO') {
+          if (APP_CONFIG.MODE === 'GAS') {
             localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(db));
             return { ok: true, mode: APP_CONFIG.MODE };
           }
@@ -983,7 +983,7 @@
           bahanAjar_id: bahanId,
           bahanId,
           tanggal: new Date().toISOString(),
-          date: new Date().toLocaleDateString('id-ID'),
+          date: new Date().toeDateString('id-ID'),
           score: Number(payload.score || 0),
           correct: Number(payload.correct || 0),
           total: Number(payload.total || 0),
@@ -1371,7 +1371,7 @@
               <div class="mb-6">
                 <span class="inline-block px-3 py-1 rounded-full bg-sport-orange/15 text-sport-orange text-xs font-bold uppercase tracking-wider mb-3">Mode: ${APP_CONFIG.MODE}</span>
                 <h3 class="font-heading text-2xl font-bold text-white">Masuk ke Akun Anda</h3>
-                <p class="text-sm text-slate-400 mt-1">Data tersimpan di Local Storage browser (menunggu integrasi backend GAS).</p>
+                <p class="text-sm text-slate-400 mt-1">Data tersimpan di  Storage browser (menunggu integrasi backend GAS).</p>
               </div>
 
               ${state.loginError ? `
