@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EduSport-SMK — Platform Pembelajaran & Manajemen PJOK SMK</title>
+  <title>EduSport-SMK v1.5 — Platform Pembelajaran & Manajemen PJOK SMK</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -254,10 +254,10 @@
     const APP_CONFIG = {
       APP_NAME: 'EduSport-SMK',
       VERSION: '1.5.0-frontend',
-      MODE: 'GAS', // 'LOCAL_DEMO' | 'GAS'
+      MODE: 'LOCAL_DEMO', // 'LOCAL_DEMO' | 'GAS'
       STORAGE_KEY: 'edusport_smk_db_v1',
       THEME_KEY: 'edusport_smk_theme_v1',
-      GAS_ENDPOINT: 'https://script.google.com/macros/s/AKfycbxcHCWmZn6AuILZA5zkP_qESIjHpESbhu_l4xZ4TkvFxm_yONXjtoFc85Dmqwul4GlfMA/exec' // Dikosongkan; menunggu integrasi Google Apps Script (GAS)
+      GAS_ENDPOINT: '' // Dikosongkan; menunggu integrasi Google Apps Script (GAS)
     };
 
     const LEGACY_USERNAME_TO_USER_ID = {
@@ -588,7 +588,7 @@
     // =========================================================================
     // 2. DATA LAYER (DataService + 9 MODULAR SERVICES SIAP INTEGRASI GAS)
     // =========================================================================
-        const DataService = {
+    const DataService = {
       isLoading: false,
       setLoading(flag, text = 'Memproses data...') {
         this.isLoading = !!flag;
@@ -601,130 +601,66 @@
         }
       },
 
-      // Helper untuk memanggil Web App Google Apps Script (POST JSON sebagai text/plain agar bebas CORS preflight)
-      async requestGAS(action, payload = {}) {
-        if (!APP_CONFIG.GAS_ENDPOINT) {
-          return { ok: false, error: 'GAS_ENDPOINT belum dikonfigurasi pada APP_CONFIG.' };
-        }
-        try {
-          const response = await fetch(APP_CONFIG.GAS_ENDPOINT, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action, ...payload })
-          });
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status} — Gagal terhubung ke server GAS.`);
-          }
-          const result = await response.json();
-          return result;
-        } catch (err) {
-          console.error(`[DataService.requestGAS:${action}] Error:`, err);
-          return { ok: false, error: err && err.message ? err.message : 'Koneksi ke backend GAS gagal.' };
-        }
-      },
-
-      // Normalisasi struktur database agar semua koleksi selalu berbentuk array/objek valid
-      normalizeDB(parsed) {
-        const { progress, report } = normalizeProgressWithReport(parsed?.progress);
-        const db = {
-          users: ensureArray(parsed?.users, DEFAULT_DB.users),
-          kelas: ensureArray(parsed?.kelas, DEFAULT_DB.kelas),
-          lingkup: ensureArray(parsed?.lingkup, DEFAULT_DB.lingkup),
-          subLingkup: ensureArray(parsed?.subLingkup, DEFAULT_DB.subLingkup),
-          bahanAjar: ensureArray(parsed?.bahanAjar, DEFAULT_DB.bahanAjar),
-          lkpd: ensureArray(parsed?.lkpd, DEFAULT_DB.lkpd).map(l => ({
-            ...l,
-            kelasSasaran: l.kelasSasaran || (String(l.kelas || '').startsWith('XII') ? 'XII' : String(l.kelas || '').startsWith('XI') ? 'XI' : 'X'),
-            petunjuk: l.petunjuk || l.deskripsi || '',
-            deadline: l.deadline || '',
-            submissionEnabled: typeof l.submissionEnabled === 'boolean' ? l.submissionEnabled : true
-          })),
-          submissions: ensureArray(parsed?.submissions, []),
-          submissionVersions: ensureArray(parsed?.submissionVersions, []),
-          asesmen: ensureArray(parsed?.asesmen, DEFAULT_DB.asesmen),
-          rubrics: ensureArray(parsed?.rubrics, DEFAULT_DB.rubrics),
-          rubricCriteria: ensureArray(parsed?.rubricCriteria, DEFAULT_DB.rubricCriteria),
-          grades: ensureArray(parsed?.grades, []),
-          quizResults: ensureArray(parsed?.quizResults, []),
-          quizHistory: ensureArray(parsed?.quizHistory, []),
-          progress
-        };
-        return { db, migrationReport: report };
-      },
-
-      // Load sinkron dari LocalStorage (fallback cepat untuk initial render)
       load() {
         try {
-          const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY);
-          if (!raw) {
-            const seed = JSON.parse(JSON.stringify(DEFAULT_DB));
-            if (APP_CONFIG.MODE === 'LOCAL_DEMO') {
-              localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(seed));
-            }
-            return { db: seed, migrationReport: { migratedKeys: [], unassignedLegacyMoved: false } };
-          }
-          const parsed = JSON.parse(raw);
-          const normalized = this.normalizeDB(parsed);
           if (APP_CONFIG.MODE === 'LOCAL_DEMO') {
-            localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(normalized.db));
+            const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY);
+            if (!raw) {
+              const seed = JSON.parse(JSON.stringify(DEFAULT_DB));
+              localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(seed));
+              return { db: seed, migrationReport: { migratedKeys: [], unassignedLegacyMoved: false } };
+            }
+            const parsed = JSON.parse(raw);
+            const { progress, report } = normalizeProgressWithReport(parsed.progress);
+            const db = {
+              users: ensureArray(parsed.users, DEFAULT_DB.users),
+              kelas: ensureArray(parsed.kelas, DEFAULT_DB.kelas),
+              lingkup: ensureArray(parsed.lingkup, DEFAULT_DB.lingkup),
+              subLingkup: ensureArray(parsed.subLingkup, DEFAULT_DB.subLingkup),
+              bahanAjar: ensureArray(parsed.bahanAjar, DEFAULT_DB.bahanAjar),
+              lkpd: ensureArray(parsed.lkpd, DEFAULT_DB.lkpd).map(l => ({
+                ...l,
+                kelasSasaran: l.kelasSasaran || (String(l.kelas || '').startsWith('XII') ? 'XII' : String(l.kelas || '').startsWith('XI') ? 'XI' : 'X'),
+                petunjuk: l.petunjuk || l.deskripsi || '',
+                deadline: l.deadline || '',
+                submissionEnabled: typeof l.submissionEnabled === 'boolean' ? l.submissionEnabled : true
+              })),
+              submissions: ensureArray(parsed.submissions, []),
+              submissionVersions: ensureArray(parsed.submissionVersions, []),
+              asesmen: ensureArray(parsed.asesmen, DEFAULT_DB.asesmen),
+              rubrics: ensureArray(parsed.rubrics, DEFAULT_DB.rubrics),
+              rubricCriteria: ensureArray(parsed.rubricCriteria, DEFAULT_DB.rubricCriteria),
+              grades: ensureArray(parsed.grades, []),
+              quizResults: ensureArray(parsed.quizResults, []),
+              quizHistory: ensureArray(parsed.quizHistory, []),
+              progress
+            };
+            localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(db));
+            return { db, migrationReport: report };
           }
-          return normalized;
+          return { db: JSON.parse(JSON.stringify(DEFAULT_DB)), migrationReport: { migratedKeys: [], unassignedLegacyMoved: false } };
         } catch (err) {
           console.error('[DataService.load] Error:', err);
           return { db: JSON.parse(JSON.stringify(DEFAULT_DB)), migrationReport: { migratedKeys: [], unassignedLegacyMoved: false, error: err.message } };
         }
       },
 
-      // Load asinkron: mengambil data terbaru dari GAS jika MODE === 'GAS'
-      async loadAsync() {
-        if (APP_CONFIG.MODE === 'GAS') {
-          this.setLoading(true, 'Menyinkronkan data dari server...');
-          try {
-            const res = await this.requestGAS('loadAll');
-            if (res && res.ok && res.db) {
-              const normalized = this.normalizeDB(res.db);
-              // Simpan cache lokal agar cepat jika dimuat ulang
-              try { localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(normalized.db)); } catch {}
-              return { ok: true, ...normalized };
-            }
-            return { ok: false, error: res?.error || 'Format respons server GAS tidak valid.' };
-          } finally {
-            this.setLoading(false);
-          }
-        }
-        return { ok: true, ...this.load() };
-      },
-
       save(db) {
         try {
-          localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(db));
           if (APP_CONFIG.MODE === 'LOCAL_DEMO') {
+            localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(db));
             return { ok: true, mode: APP_CONFIG.MODE };
           }
-          // Saat MODE === 'GAS', kirim sinkronisasi di latar belakang
-          this.requestGAS('saveAll', { db }).then(res => {
-            if (!res || !res.ok) {
-              showToast(res?.error || 'Gagal sinkronisasi ke backend GAS.', 'error');
-            }
-          });
-          return { ok: true, mode: APP_CONFIG.MODE, syncing: true };
+          return { ok: false, error: 'Backend Google Apps Script (GAS) belum terhubung.' };
         } catch (err) {
           console.error('[DataService.save] Error:', err);
-          return { ok: false, error: err && err.message ? err.message : 'Gagal menyimpan data.' };
+          return { ok: false, error: err && err.message ? err.message : 'Gagal menyimpan data ke Local Storage.' };
         }
       },
 
       async saveAsync(db, label = 'Menyimpan data...') {
         this.setLoading(true, label);
         try {
-          if (APP_CONFIG.MODE === 'GAS') {
-            const res = await this.requestGAS('saveAll', { db });
-            if (res && res.ok) {
-              try { localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(db)); } catch {}
-              return { ok: true, mode: APP_CONFIG.MODE };
-            }
-            return { ok: false, error: res?.error || 'Gagal menyimpan data ke server GAS.' };
-          }
           await new Promise(r => setTimeout(r, 80));
           return this.save(db);
         } finally {
@@ -790,28 +726,303 @@
         return { ok: true };
       }
     };
-<!-- ... existing code ... -->
-    window.addEventListener('DOMContentLoaded', async () => {
-      applyTheme(state.theme);
-      render();
-      if (APP_CONFIG.MODE === 'GAS') {
-        const res = await DataService.loadAsync();
-        if (res.ok && res.db) {
-          state.db = res.db;
-          state.migrationReport = res.migrationReport;
-          render();
-          showToast('Data berhasil disinkronkan dengan server.', 'success');
-        } else {
-          showToast(res.error || 'Gagal memuat data dari server, menampilkan cache lokal.', 'error');
+
+    // 1. AuthenticationService
+    const AuthenticationService = {
+      async login(username, password) {
+        if (APP_CONFIG.MODE === 'GAS' && !APP_CONFIG.GAS_ENDPOINT) {
+          return { ok: false, error: 'Backend GAS belum dikonfigurasi.' };
         }
+        const u = String(username || '').trim().toLowerCase();
+        const p = String(password || '').trim();
+        if (!u || !p) return { ok: false, error: 'Username dan Password wajib diisi.' };
+        if (APP_CONFIG.MODE === 'LOCAL_DEMO') {
+          if (u === 'guru' && p === 'guru123') {
+            return { ok: true, user: state.db.users.find(x => x.user_id === 'usr-guru') };
+          }
+          if (u === 'murid' && p === 'murid123') {
+            return { ok: true, user: state.db.users.find(x => x.user_id === 'usr-murid') };
+          }
+        }
+        return { ok: false, error: 'Username atau Password tidak valid! Gunakan akun demo LOCAL_DEMO di bawah.' };
       }
-      if (state.migrationReport && (state.migrationReport.migratedKeys.length > 0 || state.migrationReport.unassignedLegacyMoved)) {
-        showToast('Migrasi progres ke v1.5 selesai dengan aman.', 'info');
+    };
+
+    // 2. UserService
+    const UserService = {
+      getStudents() { return state.db.users.filter(u => u.role === 'Murid'); },
+      getById(userId) { return state.db.users.find(u => u.user_id === userId) || null; }
+    };
+
+    // 3. LearningService
+    const LearningService = {
+      getLingkup() { return state.db.lingkup; },
+      getSubLingkup() { return state.db.subLingkup; },
+      getBahanAjar() { return state.db.bahanAjar; },
+      getBahanById(id) { return state.db.bahanAjar.find(b => b.id === id) || null; }
+    };
+
+    // 4. LKPDService
+    const LKPDService = {
+      listAll() { return state.db.lkpd; },
+      listForStudent(user) {
+        return state.db.lkpd.filter(l => {
+          if (l.status !== 'Publikasi') return false;
+          if (!user || user.role === 'Guru') return true;
+          const target = String(l.kelasSasaran || l.kelas || '').toUpperCase();
+          const uKelas = String(user.kelas || '').toUpperCase();
+          return !target || target.includes('SEMUA') || target === uKelas || target.includes(uKelas);
+        });
+      },
+      getById(id) { return state.db.lkpd.find(x => x.id === id) || null; }
+    };
+
+    // 5. SubmissionService (Mendukung Sistem Versi Pengumpulan & Validasi)
+    const SubmissionService = {
+      getOrCreateSubmission(lkpdId, userId) {
+        let sub = state.db.submissions.find(s => s.lkpd_id === lkpdId && s.user_id === userId);
+        if (!sub) {
+          sub = {
+            submission_id: `subm-${lkpdId}-${userId}-${Date.now()}`,
+            lkpd_id: lkpdId,
+            user_id: userId,
+            status: SUBMISSION_STATUS.BELUM,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          };
+          state.db.submissions.push(sub);
+        }
+        return sub;
+      },
+      getSubmission(lkpdId, userId) {
+        return state.db.submissions.find(s => s.lkpd_id === lkpdId && s.user_id === userId) || null;
+      },
+      getVersions(lkpdId, userId) {
+        return state.db.submissionVersions
+          .filter(v => v.lkpd_id === lkpdId && v.user_id === userId)
+          .sort((a, b) => a.version_number - b.version_number);
+      },
+      async submitVersion({ lkpdId, userId, content_text, file_url, file_name }) {
+        const lkpd = LKPDService.getById(lkpdId);
+        if (!lkpd) return { ok: false, error: 'LKPD tidak ditemukan.' };
+        if (!lkpd.submissionEnabled) return { ok: false, error: 'Pengumpulan untuk LKPD ini sedang dinonaktifkan.' };
+        if (!String(content_text || '').trim() && !String(file_url || '').trim() && !String(file_name || '').trim()) {
+          return { ok: false, error: 'Isi jawaban teks atau lampirkan tautan/berkas.' };
+        }
+        if (file_url && sanitizeUrl(file_url) === '#') {
+          return { ok: false, error: 'URL berkas harus diawali http:// atau https://.' };
+        }
+
+        const sub = this.getOrCreateSubmission(lkpdId, userId);
+        const existingVersions = this.getVersions(lkpdId, userId);
+        const nextVerNum = existingVersions.length ? existingVersions[existingVersions.length - 1].version_number + 1 : 1;
+        const nowIso = new Date().toISOString();
+        const isLate = lkpd.deadline ? (new Date(nowIso) > new Date(lkpd.deadline)) : false;
+        const status = isLate ? SUBMISSION_STATUS.TERLAMBAT : SUBMISSION_STATUS.MENUNGGU;
+
+        const ver = {
+          version_id: `ver-${Date.now()}-${nextVerNum}`,
+          submission_id: sub.submission_id,
+          lkpd_id: lkpdId,
+          user_id: userId,
+          version_number: nextVerNum,
+          submitted_at: nowIso,
+          content_text: String(content_text || '').trim(),
+          file_url: file_url ? sanitizeUrl(file_url) : '',
+          file_name: String(file_name || '').trim(),
+          drive_upload_status: file_name ? 'PENDING_GAS_INTEGRATION' : 'NONE',
+          status,
+          selected_for_grading: false
+        };
+        state.db.submissionVersions.push(ver);
+        const prevSubStatus = sub.status;
+        const prevSubUpdated = sub.updated_at;
+        sub.status = status;
+        sub.updated_at = nowIso;
+
+        const res = await DataService.saveAsync(state.db, 'Menyimpan versi pengumpulan...');
+        if (!res.ok) {
+          state.db.submissionVersions.pop();
+          sub.status = prevSubStatus;
+          sub.updated_at = prevSubUpdated;
+          return res;
+        }
+        return { ok: true, data: ver };
+      },
+      async selectVersionForGrading(versionId) {
+        const target = state.db.submissionVersions.find(v => v.version_id === versionId);
+        if (!target) return { ok: false, error: 'Versi tidak ditemukan.' };
+        const prevFlags = state.db.submissionVersions
+          .filter(v => v.lkpd_id === target.lkpd_id && v.user_id === target.user_id)
+          .map(v => ({ id: v.version_id, sel: v.selected_for_grading }));
+        state.db.submissionVersions.forEach(v => {
+          if (v.lkpd_id === target.lkpd_id && v.user_id === target.user_id) {
+            v.selected_for_grading = (v.version_id === versionId);
+          }
+        });
+        const res = await DataService.saveAsync(state.db, 'Memilih versi untuk penilaian...');
+        if (!res.ok) {
+          prevFlags.forEach(p => {
+            const v = state.db.submissionVersions.find(x => x.version_id === p.id);
+            if (v) v.selected_for_grading = p.sel;
+          });
+          return res;
+        }
+        return { ok: true, data: target };
       }
-    });
-  </script>
-</body>
-</html>
+    };
+
+    // 6. AssessmentService
+    const AssessmentService = {
+      listAll() { return state.db.asesmen; }
+    };
+
+    // 7. RubricService
+    const RubricService = {
+      listAll() { return state.db.rubrics; },
+      getCriteria(rubricId) { return state.db.rubricCriteria.filter(c => c.rubric_id === rubricId); },
+      calculateScore(rubricId, criteriaScores) {
+        const rubric = state.db.rubrics.find(r => r.id === rubricId);
+        const criteria = this.getCriteria(rubricId);
+        if (!rubric || !criteria.length) return 0;
+        const maxScale = Number(rubric.skalaMaks || 100);
+        let weightedSum = 0;
+        criteria.forEach(c => {
+          const rawScore = Number(criteriaScores[c.id] || 0);
+          const normalized = maxScale > 0 ? (rawScore / maxScale) * 100 : 0;
+          weightedSum += normalized * (Number(c.bobot || 0) / 100);
+        });
+        return Math.round(weightedSum * 100) / 100;
+      }
+    };
+
+    // 8. GradeService (Menyimpan histori lengkap tiap perubahan nilai)
+    const GradeService = {
+      listByUser(userId) { return state.db.grades.filter(g => g.user_id === userId); },
+      async saveGrade(payload) {
+        const scoreNum = Number(payload.score);
+        if (Number.isNaN(scoreNum) || scoreNum < 0 || scoreNum > 100) {
+          return { ok: false, error: 'Nilai harus berada dalam rentang 0 - 100.' };
+        }
+        const nowIso = new Date().toISOString();
+        const existingIdx = state.db.grades.findIndex(g =>
+          g.user_id === payload.user_id &&
+          g.assessment_type === payload.assessment_type &&
+          ((payload.lkpd_id && g.lkpd_id === payload.lkpd_id) || (payload.assessment_id && g.assessment_id === payload.assessment_id))
+        );
+        if (existingIdx !== -1) {
+          const prev = state.db.grades[existingIdx];
+          state.db.grades[existingIdx] = {
+            ...prev,
+            ...payload,
+            score: scoreNum,
+            graded_at: nowIso,
+            history: [
+              ...(prev.history || []),
+              {
+                prevScore: prev.score,
+                prevFeedback: prev.feedback || '',
+                prevStatus: prev.status || '',
+                prevVersionId: prev.submission_version_id || null,
+                updatedAt: nowIso,
+                updatedBy: payload.graded_by
+              }
+            ]
+          };
+        } else {
+          state.db.grades.push({
+            grade_id: `grd-${Date.now()}`,
+            ...payload,
+            score: scoreNum,
+            graded_at: nowIso,
+            history: []
+          });
+        }
+        if (payload.lkpd_id && payload.user_id) {
+          const sub = SubmissionService.getSubmission(payload.lkpd_id, payload.user_id);
+          if (sub) {
+            sub.status = payload.status || SUBMISSION_STATUS.DINILAI;
+            sub.updated_at = nowIso;
+          }
+          if (payload.submission_version_id) {
+            const ver = state.db.submissionVersions.find(v => v.version_id === payload.submission_version_id);
+            if (ver) ver.status = payload.status || SUBMISSION_STATUS.DINILAI;
+          }
+        }
+        return await DataService.saveAsync(state.db, 'Menyimpan penilaian...');
+      }
+    };
+
+    // 9. ProgressService
+    const ProgressService = {
+      getUserProgress(userId) {
+        const uid = String(userId || '').trim();
+        if (!uid) return createEmptyUserProgress();
+        if (!state.db.progress || !state.db.progress.byUser) state.db.progress = { byUser: {}, unassignedLegacy: null };
+        if (!state.db.progress.byUser[uid]) state.db.progress.byUser[uid] = createEmptyUserProgress();
+        return normalizeUserProgressEntry(state.db.progress.byUser[uid]);
+      },
+      _ensureRef(userId) {
+        const uid = String(userId || '').trim();
+        if (!state.db.progress || !state.db.progress.byUser) state.db.progress = { byUser: {}, unassignedLegacy: null };
+        if (!state.db.progress.byUser[uid]) state.db.progress.byUser[uid] = createEmptyUserProgress();
+        else state.db.progress.byUser[uid] = normalizeUserProgressEntry(state.db.progress.byUser[uid]);
+        return state.db.progress.byUser[uid];
+      },
+      recordBahanAjarOpened(userId, bahanId) {
+        const up = this._ensureRef(userId);
+        if (!up.openedBahanAjar.includes(bahanId)) { up.openedBahanAjar.push(bahanId); return DataService.save(state.db); }
+        return { ok: true };
+      },
+      recordQuizResult(userId, bahanId, payload) {
+        const up = this._ensureRef(userId);
+        const attemptId = payload.attempt_id || `att-${userId}-${bahanId}-${Date.now()}`;
+        const record = {
+          attempt_id: attemptId,
+          user_id: userId,
+          bahanAjar_id: bahanId,
+          bahanId,
+          tanggal: new Date().toISOString(),
+          date: new Date().toLocaleDateString('id-ID'),
+          score: Number(payload.score || 0),
+          correct: Number(payload.correct || 0),
+          total: Number(payload.total || 0),
+          answers: { ...(payload.answers || {}) },
+          status: 'Sudah Dinilai'
+        };
+        up.quizResults[bahanId] = record;
+        up.quizHistory.push(record);
+        const qi = state.db.quizResults.findIndex(q => q.user_id === userId && q.bahanAjar_id === bahanId);
+        if (qi !== -1) state.db.quizResults[qi] = record;
+        else state.db.quizResults.push(record);
+        state.db.quizHistory.push(record);
+        return DataService.save(state.db);
+      },
+      recordBahanAjarCompleted(userId, bahanId) {
+        const up = this._ensureRef(userId);
+        if (!up.completedBahanAjar.includes(bahanId)) up.completedBahanAjar.push(bahanId);
+        return DataService.save(state.db);
+      },
+      recordAsesmenCompleted(userId, asesmenId) {
+        const up = this._ensureRef(userId);
+        if (!up.completedAsesmen.includes(asesmenId)) up.completedAsesmen.push(asesmenId);
+        return DataService.save(state.db);
+      },
+      _cleanupBahan(bahanIds) {
+        if (!bahanIds.length) return;
+        const idSet = new Set(bahanIds);
+        const byUser = state.db.progress?.byUser || {};
+        Object.keys(byUser).forEach(uid => {
+          const up = byUser[uid];
+          if (!up) return;
+          up.openedBahanAjar = (up.openedBahanAjar || []).filter(bid => !idSet.has(bid));
+          up.completedBahanAjar = (up.completedBahanAjar || []).filter(bid => !idSet.has(bid));
+          up.quizHistory = (up.quizHistory || []).filter(h => !idSet.has(h.bahanAjar_id || h.bahanId));
+          if (up.quizResults) bahanIds.forEach(bid => delete up.quizResults[bid]);
+        });
+      }
+    };
+
     // =========================================================================
     // 3. APPLICATION STATE
     // =========================================================================
@@ -1160,7 +1371,7 @@
               <div class="mb-6">
                 <span class="inline-block px-3 py-1 rounded-full bg-sport-orange/15 text-sport-orange text-xs font-bold uppercase tracking-wider mb-3">Mode: ${APP_CONFIG.MODE}</span>
                 <h3 class="font-heading text-2xl font-bold text-white">Masuk ke Akun Anda</h3>
-                <p class="text-sm text-slate-400 mt-1">Data tersimpan di  Storage browser (menunggu integrasi backend GAS).</p>
+                <p class="text-sm text-slate-400 mt-1">Data tersimpan di Local Storage browser (menunggu integrasi backend GAS).</p>
               </div>
 
               ${state.loginError ? `
